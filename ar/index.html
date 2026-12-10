@@ -22,7 +22,7 @@
 
   #inicio { position: fixed; inset: 0; z-index: 10000; overflow: hidden; background: #0e0d0c; }
   #inicio img.fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  #inicio::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,7,6,.94) 0%, rgba(8,7,6,.6) 45%, rgba(8,7,6,0) 72%), linear-gradient(to bottom, rgba(8,7,6,.45), rgba(8,7,6,0) 22%); }
+  #inicio::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,7,6,.94) 0%, rgba(8,7,6,.7) 50%, rgba(8,7,6,0) 82%), linear-gradient(to bottom, rgba(8,7,6,.45), rgba(8,7,6,0) 22%); }
   .texto { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 24px 24px calc(32px + env(safe-area-inset-bottom)); max-width: 640px; }
   .cuenta { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ladrillo); margin: 0 0 10px; }
   .texto h1 { margin: 0 0 12px; font-weight: 700; line-height: 1.02; letter-spacing: -.02em; font-size: clamp(56px, 18vw, 96px); }
@@ -68,6 +68,7 @@
   .pin i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ladrillo); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
   .pin span { background: var(--vidrio); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; margin-left: -8px; }
   #pines.muchos .pin:not(.aqui) span { font-size: 10.5px; padding: 3px 7px; }
+  .pin.solo span { visibility: hidden; }
   .pin.aqui { z-index: 2; }
   .pin.aqui i::before { width: 16px; height: 16px; background: #fff; border-color: var(--ladrillo); border-width: 4px; animation: aqui 1.4s ease-out infinite; }
   .pin.aqui span { background: var(--tinta); color: #14110f; }
@@ -161,7 +162,7 @@ let VISTAS = [], modo = "inicio", nivel = "T", aqui = null, saliendo = false;
 let raiz = null, cargando = null;                 // maqueta (Y arriba, coordenadas del GLB)
 let mind = null, ancla = null;                    // modo AR
 let rend = null, cam = null, ctrl = null, escena = null;   // modo en pantalla
-const uCorte = { value: 99 };
+const uCorte = { value: 99 }, uBorde = { value: 0.45 };  // uBorde: dónde empieza a deshacerse el contexto
 $("a360").href = B360;
 
 // coordenadas del .blend (m) -> GLB
@@ -193,13 +194,13 @@ function anima(ms, f) {   // f(t suavizado 0..1)
 // El contexto se deshace hacia el borde (descarte punteado) y los pisos sobre el nivel elegido no se dibujan
 function sombreador(material) {
   material.onBeforeCompile = s => {
-    s.uniforms.uCorte = uCorte;
+    s.uniforms.uCorte = uCorte; s.uniforms.uBorde = uBorde;
     s.vertexShader = "varying vec3 vPosM;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvPosM = position;");
-    s.fragmentShader = "varying vec3 vPosM;\nuniform float uCorte;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>",
+    s.fragmentShader = "varying vec3 vPosM;\nuniform float uCorte, uBorde;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>",
       `#include <clipping_planes_fragment>
       if (vPosM.y > uCorte) discard;
       float ruido = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      if (smoothstep(0.45, 0.98, length(vPosM.xz) / ${RADIO.toFixed(3)}) > ruido) discard;`);
+      if (smoothstep(uBorde, 0.98, length(vPosM.xz) / ${RADIO.toFixed(3)}) > ruido) discard;`);
   };
 }
 
@@ -267,6 +268,15 @@ function pintaPines(camara, lienzo, visible) {
     }
     v.el.style.display = ver ? "" : "none";
   }
+  const cajas = [];   // nombres que se enciman: queda el punto y se oculta el nombre
+  for (const v of VISTAS) {
+    if (v.el.style.display === "none") continue;
+    v.el.classList.remove("solo");
+    const c = v.el.lastChild.getBoundingClientRect();
+    const choca = v !== aqui && cajas.some(o => c.left < o.right && c.right > o.left && c.top < o.bottom && c.bottom > o.top);
+    v.el.classList.toggle("solo", choca);
+    if (!choca) cajas.push(c);
+  }
   $("pines").classList.toggle("muchos", n > 8);
 }
 
@@ -294,6 +304,7 @@ addEventListener("pageshow", e => { if (e.persisted) { saliendo = false; $("fund
 // ---------- modo en pantalla (sin tarjeta) ----------
 function vistaGeneral() { cam.position.set(...VISTA_GENERAL.pos); ctrl.target.set(...VISTA_GENERAL.mira); ctrl.update(); }
 async function sinTarjeta(volviendo) {
+  uBorde.value = 0.45;
   detenerAR(); pantalla("sin"); carga("Cargando maqueta");
   try {
     const [m, { OrbitControls }] = await Promise.all([cargarModelo(), import("three/addons/controls/OrbitControls.js")]);
@@ -353,6 +364,7 @@ async function iniciarAR(volviendo) {
     const [m] = await Promise.all([cargarModelo(), mind.start()]);
     if (modo !== "ar") return detenerAR();
     m.scale.setScalar(ANCHO_DISCO / (2 * RADIO)); m.rotation.set(Math.PI / 2, 0, 0); m.position.set(0, 0, 0);   // Y del GLB -> Z, que sale del papel
+    uBorde.value = 0.8;   // sobre la cámara el punteado se ve como maqueta transparente: solo en la orilla
     ancla.group.add(m);
     const mi = mind, an = ancla;
     mi.renderer.setAnimationLoop(() => { mi.renderer.render(mi.scene, mi.camera); pintaPines(mi.camera, mi.renderer.domElement, an.group.visible); });
