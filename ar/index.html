@@ -205,6 +205,44 @@ function sombreador(material) {
   };
 }
 
+// ---------- vida: carritos y personas de juguete que recorren rutas en bucle ----------
+const RUTAS = {   // coordenadas del .blend (m), tomadas del asfalto y las banquetas del modelo
+  a: [[-50,15,0.6],[-35,5,0],[-20,-7,-0.33],[-5,-18,-0.22],[12,-32,-0.3],[28,-45,-0.6],[45,-62,-1],[60,-75,-1.35]],
+  b: [[12,-32,-0.3],[30,-27,-0.4],[45,-12,-0.15],[60,10,0],[70,28,0.53],[77,45,0.8],[80,65,0.82]],
+  p1: [[9,-17,-0.28],[-6,-6,-0.26],[-6,2,-0.08]],
+  p2: [[-28,2,-0.25],[-10,-9,-0.25],[5,-19,-0.25],[11,-25,-0.25]],
+};
+let vivos = null; const moviles = [];
+function vida() {
+  vivos = new THREE.Group();
+  const m = c => new THREE.MeshLambertMaterial({ color: c }), u = 0.01;   // 1 m = 0.01 en el GLB
+  const caja = (x, y, z, mat, alto) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x * u, y * u, z * u), mat); o.position.y = alto * u; return o; };
+  const auto = c => { const g = new THREE.Group(); g.add(caja(1.9, 0.8, 4.4, m(c), 0.6), caja(1.7, 0.7, 2.3, m(0x2b3138), 1.3)); return g; };
+  const persona = c => { const g = new THREE.Group(), cab = new THREE.Mesh(new THREE.SphereGeometry(0.32 * u, 8, 6), m(0xe0b89a));
+    cab.position.y = 2.1 * u; g.add(caja(0.7, 1.5, 0.5, m(c), 0.95), cab); return g; };
+  const pon = (obj, ruta, vel, fase, lado, vaiven) => {
+    const v = RUTAS[ruta].map(aGLB), L = [0];
+    for (let i = 1; i < v.length; i++) L.push(L[i - 1] + v[i].distanceTo(v[i - 1]));
+    moviles.push({ obj, v, L, vel: vel * u, fase, lado: lado * u, vaiven }); vivos.add(obj);
+  };
+  [0xc8452f, 0xe9e4d8, 0x3d6a8a, 0xd9a441].forEach((c, i) => pon(auto(c), "a", i % 2 ? -9 : 9, i * 0.27, 1.8, false));
+  [0x56705a, 0xb8b8b8].forEach((c, i) => pon(auto(c), "b", i ? -7 : 7, i * 0.5, 1.8, false));
+  [0xd9824f, 0x4d6f8f, 0x8a5a8a].forEach((c, i) => pon(persona(c), "p1", 1.6, i * 0.3, 0, true));
+  [0x5f8a5a, 0xc9b458, 0x9a4f4f].forEach((c, i) => pon(persona(c), "p2", 1.4, i * 0.37, 0, true));
+  return vivos;
+}
+function mueve(t) {
+  for (const o of moviles) {
+    const T = o.L.at(-1); let f = (o.fase + t * Math.abs(o.vel) / T) % (o.vaiven ? 2 : 1), sent = Math.sign(o.vel);
+    if (o.vaiven && f > 1) { f = 2 - f; sent = -sent; } else if (sent < 0) f = 1 - f;
+    const d = f * T; let i = 1; while (i < o.L.length - 1 && o.L[i] < d) i++;
+    const a = o.v[i - 1], b = o.v[i], dx = (b.x - a.x) * sent, dz = (b.z - a.z) * sent, n = Math.hypot(dx, dz) || 1;
+    o.obj.position.lerpVectors(a, b, (d - o.L[i - 1]) / (o.L[i] - o.L[i - 1]));
+    o.obj.position.x -= dz / n * o.lado; o.obj.position.z += dx / n * o.lado;   // cada sentido por su carril
+    o.obj.rotation.y = Math.atan2(dx, dz);
+  }
+}
+
 function cargarModelo() {
   return cargando = cargando || (async () => {
     const [{ GLTFLoader }, { DRACOLoader }, vistas] = await Promise.all([
@@ -216,7 +254,7 @@ function cargarModelo() {
       if (e.total && !raiz && e.loaded < e.total) carga("Cargando maqueta " + Math.round(100 * e.loaded / e.total) + " %");
     });
     gltf.scene.traverse(o => { if (o.isMesh) { sombreador(o.material); o.material.side = THREE.DoubleSide; } });
-    raiz = new THREE.Group(); raiz.add(gltf.scene);
+    raiz = new THREE.Group(); raiz.add(gltf.scene); gltf.scene.add(vida());
     raiz.add(new THREE.HemisphereLight(0xffffff, 0xb8a894, 2.4));
     const sol = new THREE.DirectionalLight(0xffe8cc, 2.4); sol.position.set(-1.5, 3, 2); raiz.add(sol, sol.target);
     return raiz;
@@ -248,7 +286,7 @@ function hazPines(vistas) {
   marcaAqui(desde);
 }
 function ponNivel(n) {
-  nivel = n; uCorte.value = NIVELES[n][1] / 100;
+  nivel = n; uCorte.value = NIVELES[n][1] / 100; if (vivos) vivos.visible = n !== "S";
   for (const b of $("niveles").children) b.setAttribute("aria-pressed", b.dataset.n === n);
 }
 function marcaAqui(id) {
@@ -316,7 +354,7 @@ async function sinTarjeta(volviendo) {
       addEventListener("resize", medida); medida(); vistaGeneral();
     }
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); escena.add(m);
-    rend.setAnimationLoop(() => { if (ctrl.enabled) ctrl.update(); rend.render(escena, cam); pintaPines(cam, rend.domElement, true); });
+    rend.setAnimationLoop(() => { mueve(performance.now() / 1000); if (ctrl.enabled) ctrl.update(); rend.render(escena, cam); pintaPines(cam, rend.domElement, true); });
     carga("");
     if (volviendo && aqui) {      // la animación de entrada, al revés: sale de la panorámica y se aleja
       const v = aqui, p1 = new THREE.Vector3(...VISTA_GENERAL.pos), m1 = new THREE.Vector3(...VISTA_GENERAL.mira);
@@ -377,7 +415,7 @@ async function iniciarAR(volviendo) {
         fijo.scale.copy(e); fijo.visible = true; visto = t;
       } else if (t - visto > 2500) fijo.visible = false;   // sin tarjeta a la vista se queda donde estaba un momento
     };
-    mi.renderer.setAnimationLoop(() => { sigue(); mi.renderer.render(mi.scene, mi.camera); pintaPines(mi.camera, mi.renderer.domElement, fijo.visible); });
+    mi.renderer.setAnimationLoop(() => { sigue(); mueve(performance.now() / 1000); mi.renderer.render(mi.scene, mi.camera); pintaPines(mi.camera, mi.renderer.domElement, fijo.visible); });
     carga(""); $("fundido").classList.remove("on");
     window.__ar = { mind, ancla };   // para pruebas
   } catch (e) {
@@ -400,7 +438,7 @@ $("volver").onclick = $("errVolver").onclick = () => { detenerAR(); if (rend) re
 document.addEventListener("visibilitychange", () => {   // al volver de otra app la cámara puede quedar en negro
   if (!document.hidden && mind && modo === "ar" && !saliendo) { detenerAR(); iniciarAR(); }
 });
-window.__maqueta = { get cam() { return cam; }, get VISTAS() { return VISTAS; }, entrar, ponNivel };   // para pruebas
+window.__maqueta = { moviles, get cam() { return cam; }, get VISTAS() { return VISTAS; }, entrar, ponNivel };   // para pruebas
 
 // Regreso desde el recorrido 360: ?desde=<id> abre la maqueta en el punto de esa vista y lo resalta
 if (desde) {
