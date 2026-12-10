@@ -30,6 +30,8 @@
   .texto p.sub { margin: 0 0 22px; font-size: 17px; line-height: 1.45; opacity: .88; max-width: 30ch; }
   .entrar { display: inline-flex; align-items: center; gap: 10px; background: var(--tinta); color: #14110f; border: 0; border-radius: 999px; padding: 14px 22px 14px 18px; font-size: 16px; font-weight: 650; min-height: 50px; box-shadow: 0 8px 28px rgba(0,0,0,.35); transition: transform .15s; }
   .entrar:active { transform: scale(.96); }
+  .modos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 4px 0 14px; } .modos .entrar { text-decoration: none; white-space: nowrap; line-height: normal; font-family: inherit; height: 50px; box-sizing: border-box; padding: 12px 18px 12px 14px; font-size: 15px; }
+  .m3d { background: rgba(244,239,230,.16); color: var(--tinta); border: 1px solid rgba(244,239,230,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); } .modos .m3d::before { content: "3D"; }
   .entrar::before { content: "360°"; font-size: 11px; font-weight: 800; letter-spacing: .04em; background: var(--ladrillo); color: #fff; border-radius: 999px; padding: 5px 8px; }
   .desliza { margin: 0; font-size: 14px; letter-spacing: .02em; opacity: .8; display: flex; align-items: center; gap: 8px; }
   .desliza::before { content: ""; width: 18px; height: 28px; border: 2px solid currentColor; border-radius: 10px; box-sizing: border-box; background: linear-gradient(currentColor, currentColor) center 5px / 2px 6px no-repeat; animation: sube 1.6s infinite; }
@@ -49,6 +51,7 @@
   #botones { display: flex; gap: 5px; width: 100%; max-width: 560px; }
   #botones button { flex: 1; min-width: 0; min-height: 56px; padding: 6px 2px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--tinta); }
   #botones button[hidden] { display: none; }
+  @media (max-width: 420px) { #botones { gap: 3px; } #botones b { font-size: 9.5px !important; } }
   #botones b { font-size: 10.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
   #botones svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #botones button:active { transform: scale(.94); }
@@ -103,6 +106,7 @@
     <button id="volver" aria-label="Volver al inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><b>Inicio</b></button>
     <button id="bIndice" aria-label="Ver todos los espacios"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><b>Espacios</b></button>
     <button id="bSon" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="si" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg><b>Sonido</b></button>
+    <button id="bMaqueta" aria-label="Ver este punto en la maqueta 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><b>Maqueta</b></button>
     <button id="visor" aria-label="Visor de cartón: pantalla dividida para lentes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10h-6l-3-3-3 3H3z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><b>Visor</b></button>
     <button id="bVR" aria-label="Entrar con casco de realidad virtual" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 16l3-3 3 3"/></svg><b>Casco VR</b></button>
     <button id="sig" aria-label="Espacio siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><b>Siguiente</b></button>
@@ -141,7 +145,11 @@ menu.innerHTML = `
       <p class="cuenta">Parral, Chihuahua · Diseño 6</p>
       <h1>El Vado</h1>
       <p class="sub">Centro cívico, cultural y de formación. Recorre ${CLAVES.length} espacios en 360° y mira a tu alrededor.</p>
-      <p class="desliza">Desliza para elegir un espacio</p>
+      <div class="modos">
+        <button class="entrar" id="modoLista">Recorrido · lista de vistas</button>
+        <a class="entrar m3d" href="ar/">Maqueta 3D / AR</a>
+      </div>
+      <p class="desliza">o desliza para elegir un espacio</p>
     </div>
   </section>` + CLAVES.map((k, i) => `
   <section class="tarjeta">
@@ -168,6 +176,10 @@ $("volver").onclick = () => { menu.hidden = false; };
 $("bIndice").onclick = () => $("verIndice").click();
 $("bSon").onclick = () => { $("son").click(); sonBoton(); };
 const sonBoton = () => { const si = $("son").getAttribute("aria-pressed") === "true"; $("bSon").setAttribute("aria-pressed", si); $("bSon").lastChild.textContent = si ? "Sonido" : "Silencio"; };
+$("bMaqueta").onclick = () => {  // se aleja y funde antes de pasar a la maqueta
+  $("velo").classList.add("on"); turno++; acercar(1, 0.7, 420);
+  setTimeout(() => { location.href = "ar/?desde=" + encodeURIComponent(actual); }, 420);
+};
 $("bVR").onclick = () => document.querySelector("a-scene").enterVR();
 navigator.xr?.isSessionSupported?.("immersive-vr").then(si => { $("bVR").hidden = !si; }).catch(() => {});
 $("ant").onclick = () => paso(-1);
@@ -258,50 +270,40 @@ const sonido = (() => {
     if (ac) return;
     ac = new (window.AudioContext || window.webkitAudioContext)();
     total = ac.createGain(); total.gain.value = 0; total.connect(ac.destination);
-    // acorde suave que respira
-    [146.83, 220, 293.66].forEach((f, i) => {
-      const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
-      o.type = "sine"; o.frequency.value = f; g.gain.value = 0.014;
-      l.frequency.value = 0.05 + i * 0.017; lg.gain.value = 0.010; l.connect(lg).connect(g.gain);
-      o.connect(g).connect(total); o.start(); l.start();
-    });
+    // música: notas largas y sueltas de una escala sin tensiones, con eco. Suena igual en todas las vistas y no se reinicia.
+    const eco = ac.createDelay(2), vuelta = ac.createGain(), musica = ac.createGain();
+    eco.delayTime.value = 0.95; vuelta.gain.value = 0.42;
+    musica.connect(total); musica.connect(eco); eco.connect(vuelta); vuelta.connect(eco); vuelta.connect(total);
+    const ESCALA = [146.83, 164.81, 220, 246.94, 293.66, 329.63, 440];
+    let ultima = -1;
+    (function nota() {
+      if (ac.state === "running" && activo) {
+        let i; do { i = Math.floor(Math.random() * ESCALA.length); } while (i === ultima); ultima = i;
+        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+        o.type = "sine"; o.frequency.value = ESCALA[i];
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+        o.connect(g).connect(musica); o.start(t); o.stop(t + 7.1);
+      }
+      setTimeout(nota, 2600 + Math.random() * 3200);
+    })();
     // aire: ruido filtrado, más abierto en exterior
     const n = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), d = n.getChannelData(0);
     let v = 0; for (let i = 0; i < d.length; i++) { v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = v * 3.5; }
     const src = ac.createBufferSource(); src.buffer = n; src.loop = true;
     filtro = ac.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 500;
-    aire = ac.createGain(); aire.gain.value = 0.06;
+    aire = ac.createGain(); aire.gain.value = 0.02;
     src.connect(filtro).connect(aire).connect(total); src.start();
   }
   const rampa = (p, v, t) => p.setTargetAtTime(v, ac.currentTime, t);
-  function aplicar() { if (!ac) return; ac.resume(); rampa(total.gain, activo ? 0.5 : 0, activo ? 1.2 : 0.25); }
+  function aplicar() { if (!ac) return; ac.resume(); rampa(total.gain, activo ? 0.6 : 0, activo ? 2.0 : 0.25); }
   $("son").setAttribute("aria-pressed", activo);
   $("son").onclick = () => { activo = !activo; localStorage.setItem("sonido", activo ? "si" : "no"); $("son").setAttribute("aria-pressed", activo); crear(); aplicar(); };
   document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
-  let pajaros = 0;
-  function trino() {
-    if (activo && !document.hidden) {
-      const t = ac.currentTime, base = 2600 + Math.random() * 1400;
-      for (let i = 0; i < 3; i++) {
-        const o = ac.createOscillator(), g = ac.createGain(), a = t + i * 0.13;
-        o.frequency.setValueAtTime(base, a); o.frequency.exponentialRampToValueAtTime(base * 1.35, a + 0.07);
-        g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.022, a + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.1);
-        o.connect(g).connect(total); o.start(a); o.stop(a + 0.11);
-      }
-    }
-    pajaros = setTimeout(trino, 2500 + Math.random() * 5000);
-  }
   return {
     estado: () => ac ? ac.state : "sin iniciar",
     ambiente(nivel) {  // se llama desde un toque del usuario: los navegadores lo exigen
       const exterior = nivel === "Exterior" || nivel.startsWith("Tercer"), sotano = nivel.startsWith("Semi");
-      crear(); aplicar(); rampa(filtro.frequency, exterior ? 1100 : sotano ? 150 : 380, 1.5); rampa(aire.gain, exterior ? 0.11 : sotano ? 0.09 : 0.045, 1.5);
-      clearTimeout(pajaros); if (exterior) pajaros = setTimeout(trino, 1200);
-      if (!activo) return;
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-      o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(440, t + 0.12);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.02, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-      o.connect(g).connect(total); o.start(t); o.stop(t + 0.26);
+      crear(); aplicar(); rampa(filtro.frequency, exterior ? 1100 : sotano ? 150 : 380, 1.5); rampa(aire.gain, exterior ? 0.05 : sotano ? 0.04 : 0.02, 2.5);
     }
   };
 })();
@@ -331,6 +333,18 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 AFRAME.registerComponent("de-frente", { tick() {
   const c = this.el.sceneEl.camera; if (c) this.el.object3D.lookAt(c.getWorldPosition(new THREE.Vector3()));
 }});
+
+$("modoLista").onclick = () => menu.scrollTo({ top: menu.clientHeight, behavior: "smooth" });
+// llegada desde la maqueta: abre la vista pedida acercándose desde lejos
+const pedida = new URLSearchParams(location.search).get("vista");
+if (Object.hasOwn(PUNTOS, pedida)) {
+  $("velo").classList.add("on");
+  const escena = document.querySelector("a-scene"), abre = () => { cambiar(pedida); acercar(1.6, 1, 1300); };
+  escena.hasLoaded ? abre() : escena.addEventListener("loaded", abre, { once: true });
+  // el sonido necesita un toque: arranca con el primero
+  addEventListener("pointerdown", () => sonido.ambiente(PUNTOS[actual].s), { once: true });
+}
+addEventListener("pageshow", e => { if (e.persisted) { $("velo").classList.remove("on"); acercar(0.7, 1, 500); } });  // al volver con "atrás"
 </script>
 </body>
 </html>
