@@ -265,24 +265,32 @@ addEventListener("keydown", e => { if (e.key === "Escape") abrirIndice(false); }
 
 // --- sonido: se genera en el navegador (sin archivos ni licencias) ---
 const sonido = (() => {
-  let ac, total, filtro, aire, activo = localStorage.getItem("sonido") !== "no";
+  let ac, total, filtro, aire, medidor, activo = localStorage.getItem("sonido") !== "no";
   function crear() {
     if (ac) return;
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    total = ac.createGain(); total.gain.value = 0; total.connect(ac.destination);
+    total = ac.createGain(); total.gain.value = 0;
+    const tope = ac.createDynamicsCompressor(); medidor = ac.createAnalyser(); medidor.fftSize = 2048;
+    total.connect(tope); tope.connect(medidor); medidor.connect(ac.destination);
+    // iPhone: con el interruptor de silencio puesto, WebAudio no suena salvo que haya un <audio> reproduciéndose
+    const wav = new Uint8Array(44 + 800); new DataView(wav.buffer).setUint32(0, 0x52494646); wav.set([36 + 32, 3, 0, 0], 4);
+    wav.set([87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,32,3,0,0], 8); wav.fill(128, 44);
+    const mudo = new Audio(URL.createObjectURL(new Blob([wav], { type: "audio/wav" }))); mudo.loop = true; mudo.play().catch(() => {});
     // música: notas largas y sueltas de una escala sin tensiones, con eco. Suena igual en todas las vistas y no se reinicia.
     const eco = ac.createDelay(2), vuelta = ac.createGain(), musica = ac.createGain();
     eco.delayTime.value = 0.95; vuelta.gain.value = 0.42;
     musica.connect(total); musica.connect(eco); eco.connect(vuelta); vuelta.connect(eco); vuelta.connect(total);
-    const ESCALA = [146.83, 164.81, 220, 246.94, 293.66, 329.63, 440];
+    const ESCALA = [293.66, 329.63, 440, 493.88, 587.33, 659.25, 880];  // agudas: las bocinas de teléfono no dan graves
+    const suave = ac.createBiquadFilter(); suave.type = "lowpass"; suave.frequency.value = 2400; suave.connect(musica);
     let ultima = -1;
     (function nota() {
-      if (ac.state === "running" && activo) {
+      if (ac.state !== "running" || !activo) return setTimeout(nota, 300);  // espera al primer toque sin perder la entrada
+      {
         let i; do { i = Math.floor(Math.random() * ESCALA.length); } while (i === ultima); ultima = i;
         const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-        o.type = "sine"; o.frequency.value = ESCALA[i];
-        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 7);
-        o.connect(g).connect(musica); o.start(t); o.stop(t + 7.1);
+        o.type = "triangle"; o.frequency.value = ESCALA[i];
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 1.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+        o.connect(g).connect(suave); o.start(t); o.stop(t + 7.1);
       }
       setTimeout(nota, 2600 + Math.random() * 3200);
     })();
@@ -295,12 +303,17 @@ const sonido = (() => {
     src.connect(filtro).connect(aire).connect(total); src.start();
   }
   const rampa = (p, v, t) => p.setTargetAtTime(v, ac.currentTime, t);
-  function aplicar() { if (!ac) return; ac.resume(); rampa(total.gain, activo ? 0.6 : 0, activo ? 2.0 : 0.25); }
+  function aplicar() { if (!ac) return; ac.resume(); rampa(total.gain, activo ? 0.9 : 0, activo ? 0.8 : 0.2); }
   $("son").setAttribute("aria-pressed", activo);
   $("son").onclick = () => { activo = !activo; localStorage.setItem("sonido", activo ? "si" : "no"); $("son").setAttribute("aria-pressed", activo); crear(); aplicar(); };
   document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
   return {
     estado: () => ac ? ac.state : "sin iniciar",
+    nivel() {  // dB de lo que sale ahora mismo; para probar que de verdad suena
+      if (!medidor) return -Infinity;
+      const d = new Float32Array(medidor.fftSize); medidor.getFloatTimeDomainData(d);
+      return Math.round(10 * Math.log10(d.reduce((a, v) => a + v * v, 0) / d.length + 1e-12));
+    },
     ambiente(nivel) {  // se llama desde un toque del usuario: los navegadores lo exigen
       const exterior = nivel === "Exterior" || nivel.startsWith("Tercer"), sotano = nivel.startsWith("Semi");
       crear(); aplicar(); rampa(filtro.frequency, exterior ? 1100 : sotano ? 150 : 380, 1.5); rampa(aire.gain, exterior ? 0.05 : sotano ? 0.04 : 0.02, 2.5);
@@ -348,4 +361,3 @@ addEventListener("pageshow", e => { if (e.persisted) { $("velo").classList.remov
 </script>
 </body>
 </html>
-<!-- publicado 10:01 -->
