@@ -43,7 +43,9 @@
   #menu[hidden] + #puntos { display: none; }
 
   /* Visor: barra arriba y navegación abajo, sobre la escena 360 */
-  .barra { position: fixed; z-index: 9000; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px; pointer-events: none; }
+  .barra { position: fixed; z-index: 9000; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px; pointer-events: none; transition: opacity .5s; }
+  body.quieto .barra, body.quieto #ayuda { opacity: 0; }   /* sin tocar la pantalla unos segundos, la vista queda limpia */
+  body.quieto .barra * { pointer-events: none !important; }
   #arriba { top: env(safe-area-inset-top); padding-right: 120px; gap: 6px; }
   #volver { white-space: nowrap; flex: none; padding: 11px 12px; font-size: 14px; }
   /* todo el control de la vista va en la franja de abajo: nada tapa la imagen arriba ni a los lados */
@@ -210,7 +212,8 @@ function ir(k) {
 }
 function cambiar(k) {
   const i = CLAVES.indexOf(k);
-  for (const d of [1, -1]) new Image().src = `panos/${CLAVES[(i + d + CLAVES.length) % CLAVES.length]}.jpg`;
+  const vecinas = carpeta => { for (const d of [1, -1]) new Image().src = `panos/${carpeta}${CLAVES[(i + d + CLAVES.length) % CLAVES.length]}.jpg`; };
+  vecinas("p/");   // previas de las vistas de al lado; las completas, cuando ya cargó esta
   actual = k;
   menu.hidden = true;
   const P = PUNTOS[k], [x0, y0, z0] = P.p;
@@ -219,9 +222,10 @@ function cambiar(k) {
   // el evento de A-Frame no siempre llega (imagen ya en caché): también se quita al bajar la imagen o a los 6 s
   const ya = () => { if (actual === k) { c.classList.add("listo"); $("velo").classList.remove("on"); } };
   $("cielo").addEventListener("materialtextureloaded", ya, { once: true });
-  const im = new Image(); im.onload = im.onerror = () => setTimeout(ya, 600); im.src = `panos/${k}.jpg`;
+  // primero la previa ligera (se ve casi al instante); la completa la reemplaza cuando termina de bajar
+  const im = new Image(); im.onload = () => { if (actual === k) $("cielo").setAttribute("src", `panos/${k}.jpg`); vecinas(""); }; im.src = `panos/${k}.jpg`;
   setTimeout(ya, 6000);
-  $("cielo").setAttribute("src", `panos/${k}.jpg`);
+  $("cielo").setAttribute("src", `panos/p/${k}.jpg`);
   $("cielo").setAttribute("rotation", `0 ${ROT_SKY} 0`);
   // gira el mundo para arrancar mirando hacia el punto de interés de la vista fija
   $("mundo").setAttribute("rotation", `0 ${ESPEJO * Math.atan2(P.m[0] - x0, P.m[1] - y0) * 180 / Math.PI} 0`);
@@ -282,6 +286,10 @@ const sonido = (() => {
     ambiente() { iniciado = true; aplicar(); }  // se llama desde un toque del usuario: los navegadores lo exigen
   };
 })();
+
+// --- pantalla limpia: los controles se esconden solos y vuelven al tocar o mover ---
+{ let t; const despierta = () => { document.body.classList.remove("quieto"); clearTimeout(t); t = setTimeout(() => { if (menu.hidden) document.body.classList.add("quieto"); }, 3500); };
+  for (const e of ["pointerdown", "pointermove", "keydown"]) addEventListener(e, despierta, true); despierta(); }
 
 // --- visor de cartón: la misma vista en dos mitades (la panorámica no es estereoscópica) ---
 let carton = false;
