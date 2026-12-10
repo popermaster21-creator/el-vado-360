@@ -207,26 +207,35 @@ function sombreador(material) {
 
 // ---------- vida: carritos y personas de juguete que recorren rutas en bucle ----------
 const RUTAS = {   // coordenadas del .blend (m), tomadas del asfalto y las banquetas del modelo
-  a: [[-50,15,0.6],[-35,5,0],[-20,-7,-0.33],[-5,-18,-0.22],[12,-32,-0.3],[28,-45,-0.6],[45,-62,-1],[60,-75,-1.35]],
-  b: [[12,-32,-0.3],[30,-27,-0.4],[45,-12,-0.15],[60,10,0],[70,28,0.53],[77,45,0.8],[80,65,0.82]],
+  a: [[-30,1,0],[-18,-8,0],[-6,-18,0],[8,-32,0],[13,-49,0],[19,-63,0],[24,-75,0]],   // avenida
+  b: [[14,-33,0],[30,-27,0],[45,-12,0],[61,12,0]],                                // acceso oriente
+  c: [[12,-36,0],[28,-45,0],[45,-62,0]],                                          // calle angosta al sureste
   p1: [[9,-17,-0.28],[-6,-6,-0.26],[-6,2,-0.08]],
   p2: [[-28,2,-0.25],[-10,-9,-0.25],[5,-19,-0.25],[11,-25,-0.25]],
 };
 let vivos = null; const moviles = [];
-function vida() {
+function vida(modelo) {
   vivos = new THREE.Group();
+  // cada punto de ruta se asienta sobre el modelo (rayo hacia abajo), para que nada flote ni se hunda
+  modelo.updateMatrixWorld(true);
+  const rayo = new THREE.Raycaster(), abajo = new THREE.Vector3(0, -1, 0);
+  const listas = {}, asienta = v => {
+    rayo.set(new THREE.Vector3(v.x, v.y + 0.04, v.z), abajo); rayo.far = 0.1;
+    const h = rayo.intersectObject(modelo, true)[0];   // la superficie de arriba
+    if (h) v.y = h.point.y; return v;
+  };
   const m = c => new THREE.MeshLambertMaterial({ color: c }), u = 0.01;   // 1 m = 0.01 en el GLB
   const caja = (x, y, z, mat, alto) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x * u, y * u, z * u), mat); o.position.y = alto * u; return o; };
   const auto = c => { const g = new THREE.Group(); g.add(caja(1.9, 0.8, 4.4, m(c), 0.6), caja(1.7, 0.7, 2.3, m(0x2b3138), 1.3)); return g; };
   const persona = c => { const g = new THREE.Group(), cab = new THREE.Mesh(new THREE.SphereGeometry(0.32 * u, 8, 6), m(0xe0b89a));
     cab.position.y = 2.1 * u; g.add(caja(0.7, 1.5, 0.5, m(c), 0.95), cab); return g; };
   const pon = (obj, ruta, vel, fase, lado, vaiven) => {
-    const v = RUTAS[ruta].map(aGLB), L = [0];
+    const v = listas[ruta] ||= RUTAS[ruta].map(aGLB).map(asienta), L = [0];
     for (let i = 1; i < v.length; i++) L.push(L[i - 1] + v[i].distanceTo(v[i - 1]));
     moviles.push({ obj, v, L, vel: vel * u, fase, lado: lado * u, vaiven }); vivos.add(obj);
   };
   [0xc8452f, 0xe9e4d8, 0x3d6a8a, 0xd9a441].forEach((c, i) => pon(auto(c), "a", i % 2 ? -9 : 9, i * 0.27, 1.8, false));
-  [0x56705a, 0xb8b8b8].forEach((c, i) => pon(auto(c), "b", i ? -7 : 7, i * 0.5, 1.8, false));
+  pon(auto(0x56705a), "b", 5, 0, 0, false); pon(auto(0xb8b8b8), "c", -6, 0.5, 0, false);
   [0xd9824f, 0x4d6f8f, 0x8a5a8a].forEach((c, i) => pon(persona(c), "p1", 1.6, i * 0.3, 0, true));
   [0x5f8a5a, 0xc9b458, 0x9a4f4f].forEach((c, i) => pon(persona(c), "p2", 1.4, i * 0.37, 0, true));
   return vivos;
@@ -240,6 +249,7 @@ function mueve(t) {
     o.obj.position.lerpVectors(a, b, (d - o.L[i - 1]) / (o.L[i] - o.L[i - 1]));
     o.obj.position.x -= dz / n * o.lado; o.obj.position.z += dx / n * o.lado;   // cada sentido por su carril
     o.obj.rotation.y = Math.atan2(dx, dz);
+    if (!o.vaiven) o.obj.scale.setScalar(Math.min(1, f * 12, (1 - f) * 12) || 0.001);   // aparece y se va sin saltos en los extremos
   }
 }
 
@@ -254,7 +264,7 @@ function cargarModelo() {
       if (e.total && !raiz && e.loaded < e.total) carga("Cargando maqueta " + Math.round(100 * e.loaded / e.total) + " %");
     });
     gltf.scene.traverse(o => { if (o.isMesh) { sombreador(o.material); o.material.side = THREE.DoubleSide; } });
-    raiz = new THREE.Group(); raiz.add(gltf.scene); gltf.scene.add(vida());
+    raiz = new THREE.Group(); raiz.add(gltf.scene); gltf.scene.add(vida(gltf.scene));
     raiz.add(new THREE.HemisphereLight(0xffffff, 0xb8a894, 2.4));
     const sol = new THREE.DirectionalLight(0xffe8cc, 2.4); sol.position.set(-1.5, 3, 2); raiz.add(sol, sol.target);
     return raiz;
@@ -344,7 +354,7 @@ async function sinTarjeta(volviendo) {
     const [m, { OrbitControls }] = await Promise.all([cargarModelo(), import("three/addons/controls/OrbitControls.js")]);
     if (!rend) {
       rend = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      rend.setPixelRatio(Math.min(devicePixelRatio, 2));
+      rend.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // con cortes se dibuja todo el interior: a 2x se traba
       $("sin").append(rend.domElement);
       escena = new THREE.Scene();
       cam = new THREE.PerspectiveCamera(42, 1, 0.002, 20);
@@ -391,7 +401,7 @@ async function iniciarAR(volviendo) {
     const { MindARThree } = await import("mindar-image-three");
     mind = new MindARThree({ container: $("ar"), imageTargetSrc: "targets.mind", uiLoading: "no", uiScanning: "no", uiError: "no",
       filterMinCF: 0.0001, filterBeta: 0.001, missTolerance: 12, warmupTolerance: 3 });
-    mind.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));   // la maqueta tiene ~1 M de triángulos: no dibujar a 3x
+    mind.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));   // la maqueta tiene ~1 M de triángulos: no dibujar a 3x
     ancla = mind.addAnchor(0);
     ancla.onTargetFound = () => $("ayuda").classList.add("fuera");
     ancla.onTargetLost = () => $("ayuda").classList.remove("fuera");
