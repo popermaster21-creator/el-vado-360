@@ -66,7 +66,7 @@
   #carga { position: fixed; z-index: 9001; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: none; transition: opacity .3s; display: flex; align-items: center; gap: 10px; }
   #carga::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: var(--tinta); animation: gira .8s linear infinite; }
   @keyframes gira { to { transform: rotate(360deg); } }
-  #carga.listo { opacity: 0; }
+  #carga.listo, body.carton #carga { opacity: 0; }   /* en el visor de cartón estorba entre los dos ojos */
   /* sonido, índice y visor de cartón */
   .redondo { position: fixed; z-index: 10002; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.14); background: var(--vidrio); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); display: grid; place-items: center; padding: 0; }
   .redondo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -216,8 +216,11 @@ function cambiar(k) {
   const P = PUNTOS[k], [x0, y0, z0] = P.p;
   $("titulo").innerHTML = `<small>${P.s}</small>${P.t}`; sonBoton();
   const c = $("carga"); c.classList.remove("listo");
-  $("cielo").addEventListener("materialtextureloaded", () => { c.classList.add("listo"); $("velo").classList.remove("on"); }, { once: true });
-  setTimeout(() => $("velo").classList.remove("on"), 4000);
+  // el evento de A-Frame no siempre llega (imagen ya en caché): también se quita al bajar la imagen o a los 6 s
+  const ya = () => { if (actual === k) { c.classList.add("listo"); $("velo").classList.remove("on"); } };
+  $("cielo").addEventListener("materialtextureloaded", ya, { once: true });
+  const im = new Image(); im.onload = im.onerror = () => setTimeout(ya, 600); im.src = `panos/${k}.jpg`;
+  setTimeout(ya, 6000);
   $("cielo").setAttribute("src", `panos/${k}.jpg`);
   $("cielo").setAttribute("rotation", `0 ${ROT_SKY} 0`);
   // gira el mundo para arrancar mirando hacia el punto de interés de la vista fija
