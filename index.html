@@ -19,6 +19,8 @@
   .tarjeta { position: relative; height: 100vh; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
   .tarjeta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 6s ease-out; }
   .tarjeta.vista img { transform: scale(1); }
+  .tarjeta video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s; }
+  .tarjeta video.anda { opacity: 1; }
   .tarjeta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,7,6,.92) 0%, rgba(8,7,6,.45) 38%, rgba(8,7,6,0) 62%), linear-gradient(to bottom, rgba(8,7,6,.45), rgba(8,7,6,0) 22%); }
   .texto { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 24px 56px calc(44px + env(safe-area-inset-bottom)) 24px; max-width: 640px; opacity: 0; transform: translateY(18px); transition: opacity .7s .15s, transform .7s .15s; }
   .tarjeta.vista .texto { opacity: 1; transform: none; }
@@ -111,6 +113,8 @@ const PUNTOS = {"calle": {"t": "Llegada desde la avenida", "s": "Exterior", "p":
 const ROT_SKY = -90;   // calibra la panorámica con el norte de Blender
 const ESPEJO = 1;     // 1 o -1: sentido horizontal de la panorámica
 const CLAVES = Object.keys(PUNTOS);
+// clips de 5 s hechos con IA (Kling 3.0, Higgsfield) a partir de las imágenes fijas: dan vida a las tarjetas
+const CLIPS = ["calle", "andador", "terraza", "vestibulo", "auditorio", "cafeteria"];
 const $ = id => document.getElementById(id);
 let actual = null;
 
@@ -127,7 +131,7 @@ menu.innerHTML = `
     </div>
   </section>` + CLAVES.map((k, i) => `
   <section class="tarjeta">
-    <img src="img/${k}.jpg" alt="" loading="lazy">
+    <img src="img/${k}.jpg" alt="" loading="lazy">${CLIPS.includes(k) ? `<video src="clips/${k}.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>` : ""}
     <div class="texto">
       <p class="cuenta">${String(i + 1).padStart(2, "0")} / ${CLAVES.length} · ${PUNTOS[k].s}</p>
       <h2>${PUNTOS[k].t}</h2>
@@ -138,6 +142,11 @@ menu.addEventListener("click", e => { const k = e.target.closest("[data-k]")?.da
 const marcas = $("puntos"); marcas.innerHTML = "<i></i>".repeat(CLAVES.length + 1);
 const ojo = new IntersectionObserver(es => es.forEach(e => {
   e.target.classList.toggle("vista", e.isIntersecting);
+  const v = e.target.querySelector("video");
+  if (v && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    if (e.isIntersecting) { v.preload = "auto"; v.onplaying = () => v.classList.add("anda"); v.play().catch(() => {}); }
+    else { v.pause(); v.classList.remove("anda"); }
+  }
   if (e.isIntersecting) [...marcas.children].forEach((m, i) => m.classList.toggle("on", i === [...menu.children].indexOf(e.target)));
 }), { threshold: 0.6 });
 [...menu.children].forEach(t => ojo.observe(t));
@@ -147,9 +156,28 @@ $("sig").onclick = () => paso(1);
 const paso = d => ir(CLAVES[(CLAVES.indexOf(actual) + d + CLAVES.length) % CLAVES.length]);
 
 // --- visor ---
+let turno = 0;
+function acercar(de, a, ms) {
+  const cam = document.querySelector("a-scene").camera, t0 = performance.now(), mio = turno;
+  if (!cam || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const paso = t => {
+    const x = Math.min(1, (t - t0) / ms), e = x * x * (3 - 2 * x);
+    cam.zoom = de + (a - de) * e; cam.updateProjectionMatrix();
+    if (x < 1 && mio === turno) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
 function ir(k) {
-  if (menu.hidden) $("velo").classList.add("on");  // desde el menú no hace falta velo
-  sonido.ambiente(PUNTOS[k].s === "Exterior" || PUNTOS[k].s.startsWith("Tercer"));
+  const dentro = menu.hidden && actual && k !== actual;
+  turno++;
+  sonido.ambiente(PUNTOS[k].s);  // dentro del toque: iOS lo exige
+  actual = k;
+  if (!dentro) return cambiar(k);
+  $("velo").classList.add("on"); acercar(1, 1.45, 380);
+  const mio = turno;
+  setTimeout(() => { if (mio === turno) { cambiar(k); acercar(0.86, 1, 900); } }, 380);
+}
+function cambiar(k) {
   const i = CLAVES.indexOf(k);
   for (const d of [1, -1]) new Image().src = `panos/${CLAVES[(i + d + CLAVES.length) % CLAVES.length]}.jpg`;
   actual = k;
@@ -194,7 +222,7 @@ function etiqueta(t) {
 }
 // --- índice ---
 const indice = $("indice");
-const ORDEN = ["Exterior", "Planta", "Segundo", "Tercer"], piso = n => ORDEN.findIndex(o => n.startsWith(o));
+const ORDEN = ["Semisótano", "Exterior", "Planta", "Segundo", "Tercer"], piso = n => ORDEN.findIndex(o => n.startsWith(o));
 indice.innerHTML = [...new Set(CLAVES.map(k => PUNTOS[k].s))].sort((a, b) => piso(a) - piso(b)).map(n => `<h3>${n}</h3><div>${CLAVES.filter(k => PUNTOS[k].s === n)
   .map(k => `<button data-k="${k}"><img src="img/${k}.jpg" alt="" loading="lazy"><span>${PUNTOS[k].t}</span></button>`).join("")}</div>`).join("");
 const abrirIndice = si => { indice.hidden = !si; $("verIndice").setAttribute("aria-expanded", si); };
@@ -229,10 +257,25 @@ const sonido = (() => {
   $("son").setAttribute("aria-pressed", activo);
   $("son").onclick = () => { activo = !activo; localStorage.setItem("sonido", activo ? "si" : "no"); $("son").setAttribute("aria-pressed", activo); crear(); aplicar(); };
   document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+  let pajaros = 0;
+  function trino() {
+    if (activo && !document.hidden) {
+      const t = ac.currentTime, base = 2600 + Math.random() * 1400;
+      for (let i = 0; i < 3; i++) {
+        const o = ac.createOscillator(), g = ac.createGain(), a = t + i * 0.13;
+        o.frequency.setValueAtTime(base, a); o.frequency.exponentialRampToValueAtTime(base * 1.35, a + 0.07);
+        g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.022, a + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.1);
+        o.connect(g).connect(total); o.start(a); o.stop(a + 0.11);
+      }
+    }
+    pajaros = setTimeout(trino, 2500 + Math.random() * 5000);
+  }
   return {
     estado: () => ac ? ac.state : "sin iniciar",
-    ambiente(exterior) {  // se llama desde un toque del usuario: los navegadores lo exigen
-      crear(); aplicar(); rampa(filtro.frequency, exterior ? 1100 : 380, 1); rampa(aire.gain, exterior ? 0.11 : 0.045, 1);
+    ambiente(nivel) {  // se llama desde un toque del usuario: los navegadores lo exigen
+      const exterior = nivel === "Exterior" || nivel.startsWith("Tercer"), sotano = nivel.startsWith("Semi");
+      crear(); aplicar(); rampa(filtro.frequency, exterior ? 1100 : sotano ? 150 : 380, 1); rampa(aire.gain, exterior ? 0.11 : sotano ? 0.2 : 0.045, 1);
+      clearTimeout(pajaros); if (exterior) pajaros = setTimeout(trino, 1200);
       if (!activo) return;
       const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
       o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(990, t + 0.09);
