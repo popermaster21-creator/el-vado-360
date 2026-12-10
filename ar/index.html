@@ -68,7 +68,9 @@
   .pin i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ladrillo); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
   .pin span { background: var(--vidrio); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; margin-left: -8px; }
   #pines.muchos .pin:not(.aqui) span { font-size: 10.5px; padding: 3px 7px; }
-  .pin.solo span { visibility: hidden; }
+  .pin:not(.sel):not(.aqui) span { display: none; }
+  .pin.sel { z-index: 3; }
+  .pin.sel span { background: var(--tinta); color: #14110f; font-size: 13px; padding: 7px 12px; }
   .pin.aqui { z-index: 2; }
   .pin.aqui i::before { width: 16px; height: 16px; background: #fff; border-color: var(--ladrillo); border-width: 4px; animation: aqui 1.4s ease-out infinite; }
   .pin.aqui span { background: var(--tinta); color: #14110f; }
@@ -109,7 +111,6 @@
     <p class="otros">
       <button class="boton" id="sinTarjeta1">Ver sin tarjeta</button>
       <a class="boton" id="a360" href="../">Recorrido 360 ›</a>
-      <a class="boton" href="tarjeta.jpg" target="_blank" rel="noopener">Ver la tarjeta</a>
     </p>
   </div>
 </main>
@@ -122,7 +123,7 @@
   <button id="volver" aria-label="Volver al inicio">‹ Inicio</button>
   <span id="titulo" class="vidrio" role="status"><small id="modo">Maqueta AR</small>El Vado</span>
 </div>
-<div id="ayuda" class="vidrio fuera" role="status"><i aria-hidden="true"></i><span>Apunta la cámara a la tarjeta<br><small>completa y casi de frente</small></span></div>
+<div id="ayuda" class="vidrio fuera" role="status"><i aria-hidden="true"></i><span>Apunta la cámara a la tarjeta<br><small>déjala a la vista: la maqueta se apoya en ella</small></span></div>
 <div id="carga" class="vidrio listo" role="status">Cargando maqueta</div>
 <div id="niveles" class="vidrio" role="group" aria-label="Nivel visible" hidden></div>
 <div class="barra" id="abajo" hidden>
@@ -149,7 +150,7 @@ import * as THREE from "three";
 const $ = id => document.getElementById(id);
 const MODELO = "el_vado.glb";
 const RADIO = 0.9;          // radio del disco de contexto en el GLB (m, escala 1:100)
-const ANCHO_DISCO = 2.6;    // diámetro de la maqueta en anchos de tarjeta
+const ANCHO_DISCO = 5;      // diámetro de la maqueta en anchos de tarjeta
 const CENTRO = [28, 11];    // origen del GLB en coordenadas del .blend (m)
 // Dentro del sitio 360 la maqueta vive en /ar/; fuera de él (repositorio el-vado-ar, pruebas locales) se usa la dirección completa
 const B360 = location.pathname.includes("/el-vado-360/") ? "../" : "https://popermaster21-creator.github.io/el-vado-360/";
@@ -230,7 +231,11 @@ function hazPines(vistas) {
     const b = v.el = document.createElement("button");
     b.className = "pin"; b.innerHTML = "<i></i><span></span>"; b.lastChild.textContent = v.nombre;
     b.setAttribute("aria-label", "Entrar a " + v.nombre + " en 360°");
-    b.onclick = () => entrar(v);
+    b.onclick = () => {   // primer toque: dice qué es y pregunta; segundo: entra
+      if (b.classList.contains("sel")) return entrar(v);
+      for (const o of VISTAS) if (o.el.classList.contains("sel")) { o.el.classList.remove("sel"); o.el.lastChild.textContent = o.nombre; }
+      b.classList.add("sel"); b.lastChild.textContent = v.nombre + " · Ver en 360° ›";
+    };
     $("pines").append(b);
   }
   $("niveles").innerHTML = Object.entries(NIVELES).map(([k, [t]]) => `<button data-n="${k}" aria-pressed="${k === nivel}">${t}</button>`).join("");
@@ -248,7 +253,7 @@ function ponNivel(n) {
 }
 function marcaAqui(id) {
   for (const v of VISTAS) {
-    v.el.classList.toggle("aqui", v.id === id);
+    v.el.classList.toggle("aqui", v.id === id); v.el.classList.remove("sel");
     v.el.lastChild.textContent = (v.id === id ? "Estás aquí · " : "") + v.nombre;
   }
   aqui = VISTAS.find(v => v.id === id) || null;
@@ -267,15 +272,6 @@ function pintaPines(camara, lienzo, visible) {
       if (ver) { v.el.style.transform = `translate(${(r.left + (_v.x + 1) / 2 * r.width).toFixed(1)}px,${(r.top + (1 - _v.y) / 2 * r.height).toFixed(1)}px)`; n++; }
     }
     v.el.style.display = ver ? "" : "none";
-  }
-  const cajas = [];   // nombres que se enciman: queda el punto y se oculta el nombre
-  for (const v of VISTAS) {
-    if (v.el.style.display === "none") continue;
-    v.el.classList.remove("solo");
-    const c = v.el.lastChild.getBoundingClientRect();
-    const choca = v !== aqui && cajas.some(o => c.left < o.right && c.right > o.left && c.top < o.bottom && c.bottom > o.top);
-    v.el.classList.toggle("solo", choca);
-    if (!choca) cajas.push(c);
   }
   $("pines").classList.toggle("muchos", n > 8);
 }
@@ -356,7 +352,7 @@ async function iniciarAR(volviendo) {
     carga("Cargando maqueta");
     const { MindARThree } = await import("mindar-image-three");
     mind = new MindARThree({ container: $("ar"), imageTargetSrc: "targets.mind", uiLoading: "no", uiScanning: "no", uiError: "no",
-      filterMinCF: 0.0005, filterBeta: 0.005, missTolerance: 12, warmupTolerance: 3 });
+      filterMinCF: 0.0001, filterBeta: 0.001, missTolerance: 12, warmupTolerance: 3 });
     mind.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));   // la maqueta tiene ~1 M de triángulos: no dibujar a 3x
     ancla = mind.addAnchor(0);
     ancla.onTargetFound = () => $("ayuda").classList.add("fuera");
@@ -365,9 +361,23 @@ async function iniciarAR(volviendo) {
     if (modo !== "ar") return detenerAR();
     m.scale.setScalar(ANCHO_DISCO / (2 * RADIO)); m.rotation.set(Math.PI / 2, 0, 0); m.position.set(0, 0, 0);   // Y del GLB -> Z, que sale del papel
     uBorde.value = 0.8;   // sobre la cámara el punteado se ve como maqueta transparente: solo en la orilla
-    ancla.group.add(m);
-    const mi = mind, an = ancla;
-    mi.renderer.setAnimationLoop(() => { mi.renderer.render(mi.scene, mi.camera); pintaPines(mi.camera, mi.renderer.domElement, an.group.visible); });
+    const mi = mind, an = ancla, fijo = new THREE.Group();
+    fijo.add(m); fijo.visible = false; mi.scene.add(fijo);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(); let visto = 0;
+    const sigue = () => {
+      const t = performance.now();
+      if (an.group.visible) {
+        an.group.matrix.decompose(p, q, e);
+        if (!fijo.visible || t - visto > 400) { fijo.position.copy(p); fijo.quaternion.copy(q); }   // primera vez o reencuentro: se coloca de golpe
+        else {
+          const lejos = fijo.position.distanceTo(p) / p.length(), giro = fijo.quaternion.angleTo(q);
+          const k = lejos < 0.004 && giro < 0.01 ? 0 : lejos > 0.05 || giro > 0.15 ? 0.35 : 0.08;   // temblor: quieta; movimiento real: la sigue
+          fijo.position.lerp(p, k); fijo.quaternion.slerp(q, k);
+        }
+        fijo.scale.copy(e); fijo.visible = true; visto = t;
+      } else if (t - visto > 2500) fijo.visible = false;   // sin tarjeta a la vista se queda donde estaba un momento
+    };
+    mi.renderer.setAnimationLoop(() => { sigue(); mi.renderer.render(mi.scene, mi.camera); pintaPines(mi.camera, mi.renderer.domElement, fijo.visible); });
     carga(""); $("fundido").classList.remove("on");
     window.__ar = { mind, ancla };   // para pruebas
   } catch (e) {
