@@ -1,0 +1,258 @@
+[
+ {
+  "id": "calle",
+  "nombre": "Llegada desde la avenida",
+  "nivel": "PB",
+  "s": "Exterior",
+  "p": [
+   2,
+   -36,
+   1.17
+  ],
+  "m": [
+   22,
+   0
+  ],
+  "img": "img/calle.jpg"
+ },
+ {
+  "id": "celosia",
+  "nombre": "Acceso y celosía",
+  "nivel": "PB",
+  "s": "Exterior",
+  "p": [
+   9,
+   -17,
+   1.32
+  ],
+  "m": [
+   11,
+   -4
+  ],
+  "img": "img/celosia.jpg"
+ },
+ {
+  "id": "andador",
+  "nombre": "Andador de adoquín",
+  "nivel": "PB",
+  "s": "Exterior",
+  "p": [
+   -6,
+   -6,
+   1.34
+  ],
+  "m": [
+   -3,
+   16
+  ],
+  "img": "img/andador.jpg"
+ },
+ {
+  "id": "juegos",
+  "nombre": "Patio infantil",
+  "nivel": "PB",
+  "s": "Exterior",
+  "p": [
+   -6,
+   2,
+   1.52
+  ],
+  "m": [
+   -16,
+   16
+  ],
+  "img": "img/juegos.jpg"
+ },
+ {
+  "id": "terraza",
+  "nombre": "Terraza de acceso",
+  "nivel": "N3",
+  "s": "Tercer nivel · +8.00",
+  "p": [
+   36,
+   0,
+   9.6
+  ],
+  "m": [
+   5,
+   30
+  ],
+  "img": "img/terraza.jpg"
+ },
+ {
+  "id": "vestibulo",
+  "nombre": "Atrio y lobby",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   28.7,
+   -5.0,
+   2.31
+  ],
+  "m": [
+   20.9,
+   -10.9
+  ],
+  "img": "img/vestibulo.jpg"
+ },
+ {
+  "id": "auditorio",
+  "nombre": "Auditorio",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   21.19,
+   0.09,
+   2.3
+  ],
+  "m": [
+   9,
+   9
+  ],
+  "img": "img/auditorio.jpg"
+ },
+ {
+  "id": "escenario",
+  "nombre": "Escenario del auditorio",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   10.73,
+   7.81,
+   2.82
+  ],
+  "m": [
+   19,
+   0
+  ],
+  "img": "img/escenario.jpg"
+ },
+ {
+  "id": "cafeteria",
+  "nombre": "Cafetería",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   33.07,
+   4.88,
+   2.31
+  ],
+  "m": [
+   37.8,
+   3.8
+  ],
+  "img": "img/cafeteria.jpg"
+ },
+ {
+  "id": "patio",
+  "nombre": "Patio central",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   33.85,
+   26.67,
+   2.31
+  ],
+  "m": [
+   39.9,
+   22.9
+  ],
+  "img": "img/patio.jpg"
+ },
+ {
+  "id": "ludoteca",
+  "nombre": "Ludoteca",
+  "nivel": "PB",
+  "s": "Planta baja · +0.80",
+  "p": [
+   25.13,
+   32.24,
+   2.31
+  ],
+  "m": [
+   28.7,
+   29.8
+  ],
+  "img": "img/ludoteca.jpg"
+ },
+ {
+  "id": "mezanine",
+  "nombre": "Balcón al atrio",
+  "nivel": "N2",
+  "s": "Segundo nivel · +4.50",
+  "p": [
+   22.58,
+   -4.87,
+   6.6
+  ],
+  "m": [
+   27.4,
+   -7.4
+  ],
+  "img": "img/mezanine.jpg"
+ },
+ {
+  "id": "corredor",
+  "nombre": "Recepción del segundo nivel",
+  "nivel": "N2",
+  "s": "Segundo nivel · +4.50",
+  "p": [
+   21.73,
+   15.18,
+   6.01
+  ],
+  "m": [
+   30.4,
+   25.9
+  ],
+  "img": "img/corredor.jpg"
+ },
+ {
+  "id": "aula",
+  "nombre": "Aula multiusos",
+  "nivel": "N2",
+  "s": "Segundo nivel · +4.50",
+  "p": [
+   46.79,
+   22.28,
+   6.01
+  ],
+  "m": [
+   51.6,
+   18.5
+  ],
+  "img": "img/aula.jpg"
+ },
+ {
+  "id": "estacionamiento",
+  "nombre": "Estacionamiento",
+  "nivel": "S",
+  "s": "Semisótano · −3.70",
+  "p": [
+   30.0,
+   4.5,
+   -2.1
+  ],
+  "m": [
+   27.0,
+   14.5
+  ],
+  "img": "img/estacionamiento.jpg"
+ },
+ {
+  "id": "elevador",
+  "nombre": "Elevador y escalera",
+  "nivel": "S",
+  "s": "Semisótano · −3.70",
+  "p": [
+   15.75,
+   15.0,
+   -2.1
+  ],
+  "m": [
+   15.0,
+   25.0
+  ],
+  "img": "img/elevador.jpg"
+ }
+]
